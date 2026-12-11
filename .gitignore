@@ -1,0 +1,5 @@
+accounts.conf
+*.gguf
+spamd
+*.o
+third_party/

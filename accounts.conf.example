@@ -1,0 +1,29 @@
+# spamd account configuration.  Copy to accounts.conf, chmod 600, never commit it.
+# One [section] per mailbox.  Use app passwords, not your login password.
+# Instead of password=, you may use password_env=VARNAME to read it from the environment.
+
+[gmail]
+host=imap.gmail.com
+port=993
+email=you@gmail.com
+# Requires 2-step verification + an App Password (Google Account > Security).
+password_env=GMAIL_APP_PASSWORD
+spam_folder=[Gmail]/Spam
+
+[outlook]
+# Outlook.com / Hotmail / Live
+host=outlook.office365.com
+port=993
+email=you@outlook.com
+password_env=OUTLOOK_APP_PASSWORD
+spam_folder=Junk
+# Note: Microsoft has been retiring password (basic-auth) IMAP for personal
+# accounts; if login fails, that is the likely cause (OAuth2 is not supported).
+
+[yahoo]
+host=imap.mail.yahoo.com
+port=993
+email=you@yahoo.com
+# Generate under Yahoo Account Security > "Generate app password".
+password_env=YAHOO_APP_PASSWORD
+spam_folder=Bulk

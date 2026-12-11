@@ -1,0 +1,5 @@
+accounts.conf
+.git
+third_party
+*.o
+spamd
