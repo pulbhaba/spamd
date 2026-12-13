@@ -318,7 +318,7 @@ static int login_microsoft(OAuth *o, FILE *out)
     if (http_post_form(MICROSOFT.device_url, form, o->ca_path, reply, sizeof reply, &rl, &status) != E_OK)
         return E_NET;
 
-    char device_code[1024], user_code[64], uri[256];
+    char device_code[2048], user_code[64], uri[256];
     long interval = 5, lifetime = 900;
     if (json_get_string(reply, rl, "device_code", device_code, sizeof device_code) != E_OK
         || json_get_string(reply, rl, "user_code", user_code, sizeof user_code) != E_OK
