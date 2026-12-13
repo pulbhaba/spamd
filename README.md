@@ -49,12 +49,19 @@ Microsoft no longer allows passwords for IMAP on personal accounts, so OAuth2 is
 
 1. Go to <https://entra.microsoft.com> > App registrations > New registration
    (a free tenant is created if you have none).
-2. Supported account types: **Personal Microsoft accounts only**.
+2. Supported account types: **Personal Microsoft accounts only** (or *Any Entra
+   ID tenant + personal Microsoft accounts*). Choose it when creating the app:
+   it is hard to change afterwards, and a single-tenant app fails with
+   `AADSTS700016` because spamd signs in against the `consumers` authority.
 3. Authentication > **Allow public client flows: Yes**. No client secret is needed.
-4. API permissions > Microsoft Graph is *not* needed; add
-   *APIs my organization uses* > **Office 365 Exchange Online** > Delegated >
-   `IMAP.AccessAsUser.All`. (`offline_access` is requested automatically.)
-5. Copy the **Application (client) ID** into `SPAMD_MICROSOFT_CLIENT_ID`.
+4. API permissions > add `IMAP.AccessAsUser.All` (Delegated). The portal may list
+   it under *Microsoft Graph* rather than *Office 365 Exchange Online* (which only
+   appears if your tenant has Exchange); it is the same IMAP permission and does
+   not grant Graph REST access. `offline_access` is requested automatically.
+5. Copy the **Application (client) ID** (not the Object ID) into
+   `SPAMD_MICROSOFT_CLIENT_ID`.
+
+Also enable IMAP in Outlook.com (Settings > Mail > Sync email).
 
 Login: `spamd --auth mum-outlook` prints a URL and a short code. Open the URL on
 any device, sign in as that person, enter the code.
@@ -90,6 +97,9 @@ make llama && make            # or build the Docker image
 ./spamd accounts.conf         # daemon
 ./spamd --auth NAME accounts.conf
 ```
+
+The container runs as uid 65532, so `accounts.conf` must be readable by it
+(`chmod 644`; OAuth accounts keep no secrets in it).
 
 With Docker, mount a *writable* volume for tokens and keep the rest read-only:
 
