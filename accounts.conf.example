@@ -1,29 +1,37 @@
 # spamd account configuration.  Copy to accounts.conf, chmod 600, never commit it.
-# One [section] per mailbox.  Use app passwords, not your login password.
-# Instead of password=, you may use password_env=VARNAME to read it from the environment.
+# One [section] per mailbox; the name may use letters, digits, '-' and '_'.
+#
+# auth=password (default)  app password; works for Yahoo, iCloud, Fastmail, and Gmail
+#                          if you prefer not to use OAuth.
+# auth=google              Gmail via OAuth2 (see README.md).
+# auth=microsoft           Outlook.com / Hotmail / Live via OAuth2 (see README.md).
+#
+# For OAuth accounts, log in once with `spamd --auth <section-name>`; the refresh
+# token is stored in token_file (default: $SPAMD_TOKEN_DIR/<section-name>.token).
+# Learned spam statistics are kept per mailbox in bayes_file (default:
+# $SPAMD_TOKEN_DIR/<section-name>.bayes) - needs the same writable directory.
+# Client ids/secrets can be set once through the environment instead of per section:
+#   SPAMD_GOOGLE_CLIENT_ID, SPAMD_GOOGLE_CLIENT_SECRET, SPAMD_MICROSOFT_CLIENT_ID
 
-[gmail]
-host=imap.gmail.com
-port=993
+[me-gmail]
+auth=google
 email=you@gmail.com
-# Requires 2-step verification + an App Password (Google Account > Security).
-password_env=GMAIL_APP_PASSWORD
-spam_folder=[Gmail]/Spam
+# host=imap.gmail.com and spam_folder=[Gmail]/Spam are implied.
 
-[outlook]
-# Outlook.com / Hotmail / Live
-host=outlook.office365.com
-port=993
-email=you@outlook.com
-password_env=OUTLOOK_APP_PASSWORD
-spam_folder=Junk
-# Note: Microsoft has been retiring password (basic-auth) IMAP for personal
-# accounts; if login fails, that is the likely cause (OAuth2 is not supported).
+[mum-outlook]
+auth=microsoft
+email=mum@outlook.com
+# host=outlook.office365.com and spam_folder=Junk are implied.
+
+[dad-gmail]
+auth=google
+email=dad@gmail.com
 
 [yahoo]
 host=imap.mail.yahoo.com
 port=993
 email=you@yahoo.com
 # Generate under Yahoo Account Security > "Generate app password".
+# Or use password=... directly (keep this file chmod 600).
 password_env=YAHOO_APP_PASSWORD
 spam_folder=Bulk
