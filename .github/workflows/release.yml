@@ -1,0 +1,56 @@
+name: release
+
+# Tag vX.Y.Z -> run tests, publish the container image to GHCR, attach the
+# static binary to a GitHub Release. The image has no bundled language model
+# (SPAMD_MODEL=none: learning filter only); build locally with a model.gguf
+# next to the Dockerfile to bundle one.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests (ASan + UBSan)
+        run: make check
+
+      - name: Model-less Dockerfile
+        run: |
+          grep -v '^COPY model.gguf' Dockerfile \
+            | sed 's|SPAMD_MODEL=/model.gguf|SPAMD_MODEL=none|' > Dockerfile.release
+          grep -q 'SPAMD_MODEL=none' Dockerfile.release
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build -f Dockerfile.release -t "$IMAGE:${GITHUB_REF_NAME}" -t "$IMAGE:latest" .
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Push image
+        run: |
+          docker push "$IMAGE:${GITHUB_REF_NAME}"
+          docker push "$IMAGE:latest"
+
+      - name: Extract binary
+        run: |
+          id=$(docker create "$IMAGE:${GITHUB_REF_NAME}" /spamd)
+          docker cp "$id:/spamd" "spamd-linux-amd64"
+          docker rm "$id"
+          sha256sum spamd-linux-amd64 > spamd-linux-amd64.sha256
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" spamd-linux-amd64 spamd-linux-amd64.sha256 \
+            --title "$GITHUB_REF_NAME" --generate-notes
