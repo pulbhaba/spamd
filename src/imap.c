@@ -146,22 +146,22 @@ static int folder_cmd(Imap *im, const char *folder, const char *cmd, Sink *s)
     return perform(im, url, cmd, s);
 }
 
-static int inbox_cmd_quiet(Imap *im, const char *cmd)
+static int quiet_cmd(Imap *im, const char *folder, const char *cmd)
 {
     char tmp[256];
     Sink s;
     sink_init(&s, tmp, sizeof tmp);
-    return folder_cmd(im, "INBOX", cmd, &s);
+    return folder_cmd(im, folder, cmd, &s);
 }
 
-/* Formats into cmd and runs it; E_RANGE if it was truncated. */
-static int run_fmt(Imap *im, const char *fmt, unsigned uid, const char *arg)
+/* Formats into cmd and runs it in folder; E_RANGE if it was truncated. */
+static int run_fmt(Imap *im, const char *folder, const char *fmt, unsigned uid, const char *arg)
 {
     char cmd[320];
     int n = snprintf(cmd, sizeof cmd, fmt, uid, arg);
     if (n < 0 || (size_t)n >= sizeof cmd)
         return E_RANGE;
-    return inbox_cmd_quiet(im, cmd);
+    return quiet_cmd(im, folder, cmd);
 }
 
 size_t imap_parse_search(const char *resp, size_t len, bool truncated,
@@ -243,24 +243,24 @@ int imap_fetch(Imap *im, const char *folder, uint32_t uid, const char *section, 
 
 int imap_mark_unseen(Imap *im, uint32_t uid)
 {
-    return run_fmt(im, "UID STORE %u -FLAGS (\\Seen)%s", (unsigned)uid, "");
+    return run_fmt(im, "INBOX", "UID STORE %u -FLAGS (\\Seen)%s", (unsigned)uid, "");
 }
 
-static int move_once(Imap *im, uint32_t uid)
+static int move_once(Imap *im, const char *from, uint32_t uid)
 {
-    if (run_fmt(im, "UID MOVE %u \"%s\"", (unsigned)uid, im->moved_folder) == E_OK)
+    if (run_fmt(im, from, "UID MOVE %u \"%s\"", (unsigned)uid, im->moved_folder) == E_OK)
         return E_OK;
 
     /* Fallback for servers without RFC 6851 MOVE: COPY + \Deleted + EXPUNGE. */
-    int rc = run_fmt(im, "UID COPY %u \"%s\"", (unsigned)uid, im->moved_folder);
+    int rc = run_fmt(im, from, "UID COPY %u \"%s\"", (unsigned)uid, im->moved_folder);
     if (rc != E_OK)
         return rc;
-    rc = run_fmt(im, "UID STORE %u +FLAGS (\\Deleted)%s", (unsigned)uid, "");
+    rc = run_fmt(im, from, "UID STORE %u +FLAGS (\\Deleted)%s", (unsigned)uid, "");
     if (rc != E_OK)
         return rc;
-    if (run_fmt(im, "UID EXPUNGE %u%s", (unsigned)uid, "") == E_OK)
+    if (run_fmt(im, from, "UID EXPUNGE %u%s", (unsigned)uid, "") == E_OK)
         return E_OK;
-    return inbox_cmd_quiet(im, "EXPUNGE");
+    return quiet_cmd(im, from, "EXPUNGE");
 }
 
 static int create_moved_folder(Imap *im)
@@ -269,15 +269,15 @@ static int create_moved_folder(Imap *im)
     int n = snprintf(cmd, sizeof cmd, "CREATE \"%s\"", im->moved_folder);
     if (n < 0 || (size_t)n >= sizeof cmd)
         return E_RANGE;
-    return inbox_cmd_quiet(im, cmd);
+    return quiet_cmd(im, "INBOX", cmd);
 }
 
-int imap_move_to_spam(Imap *im, uint32_t uid)
+int imap_move_to_spam(Imap *im, const char *from, uint32_t uid)
 {
-    if (move_once(im, uid) == E_OK)
+    if (move_once(im, from, uid) == E_OK)
         return E_OK;
     /* Most likely the folder does not exist yet: create it and retry once. */
     if (create_moved_folder(im) != E_OK)
         return E_IO;
-    return move_once(im, uid);
+    return move_once(im, from, uid);
 }

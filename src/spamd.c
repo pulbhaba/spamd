@@ -40,6 +40,7 @@ constexpr size_t SEARCH_BUF       = 65536;
 constexpr int    DEFAULT_INTERVAL = 60;
 constexpr size_t LIST_MAX         = 4096;   /* UIDs listed per training search */
 constexpr int    TRAIN_PER_CYCLE  = 20;     /* messages learned per folder per poll */
+constexpr int    SWEEP_PER_CYCLE  = 20;     /* spam-folder messages moved per poll */
 constexpr int    BOOT_MESSAGES    = 300;    /* newest messages used to bootstrap a folder */
 constexpr int    BOOT_DAYS        = 60;
 constexpr double SPAM_ABOVE       = 0.95;   /* Bayes score: confident spam */
@@ -205,7 +206,7 @@ static void process_uid(App *app, Runtime *rt, uint32_t uid)
         util_log(name, "uid %u: ham (%s, bayes %.2f)", (unsigned)uid, by, score);
     } else if (app->dry_run) {
         util_log(name, "uid %u: SPAM (%s, bayes %.2f) - dry run, not moved", (unsigned)uid, by, score);
-    } else if (imap_move_to_spam(im, uid) == E_OK) {
+    } else if (imap_move_to_spam(im, "INBOX", uid) == E_OK) {
         bayes_note_moved(&rt->bayes, bayes_mail_key(&w->mail)); /* do not learn from our own verdicts */
         util_log(name, "uid %u: SPAM (%s, bayes %.2f) -> %s", (unsigned)uid, by, score, rt->acct->moved_folder);
     } else {
@@ -263,6 +264,40 @@ static void train_folder(App *app, Runtime *rt, const char *folder, bool spam)
     }
 }
 
+/* Files what the provider (or the user) put in the spam folder into our moved
+ * folder, so everything detected as spam is in one place.  Only messages at or
+ * below the learning mark go: they have already trained the filter. */
+static void sweep_spam_folder(App *app, Runtime *rt)
+{
+    const Account *a = rt->acct;
+    uint32_t mark = rt->bayes.spam_mark;
+    if (mark == 0 || strcmp(a->spam_folder, a->moved_folder) == 0)
+        return;
+
+    Work *w = &app->work;
+    char crit[48];
+    (void)snprintf(crit, sizeof crit, "UID 1:%u", (unsigned)mark);
+    size_t n = 0;
+    if (imap_search(&rt->imap, a->spam_folder, crit, nullptr, w->search, sizeof w->search,
+                    w->list, SWEEP_PER_CYCLE, &n) != E_OK || n == 0)
+        return;
+    if (app->dry_run) {
+        util_log(a->name, "%zu message(s) in %s would move to %s - dry run", n, a->spam_folder, a->moved_folder);
+        return;
+    }
+
+    size_t moved = 0;
+    for (size_t i = 0; i < n && !g_stop; i++) {
+        if (imap_move_to_spam(&rt->imap, a->spam_folder, w->list[i]) != E_OK) {
+            util_log(a->name, "sweep of %s failed: %s", a->spam_folder, imap_error(&rt->imap));
+            break; /* retry next cycle */
+        }
+        moved++;
+    }
+    if (moved)
+        util_log(a->name, "moved %zu message(s) from %s -> %s", moved, a->spam_folder, a->moved_folder);
+}
+
 static void save_filter(Runtime *rt)
 {
     if (!rt->bayes.dirty)
@@ -306,6 +341,8 @@ static void poll_account(App *app, Runtime *rt)
     if (!g_stop)
         train_folder(app, rt, "INBOX", false);
     save_filter(rt);
+    if (!g_stop)
+        sweep_spam_folder(app, rt);
 }
 
 /* ------------------------------------------------------------------------ */

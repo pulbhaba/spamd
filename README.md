@@ -118,5 +118,10 @@ skipped), `SPAMD_INTERVAL` (seconds, default 60), `SPAMD_THREADS`,
 (default `spamd`: the folder spamd moves detected spam into, created if missing;
 override per account with `moved_folder=`).
 
+Spam that the provider already filed in the account's spam folder
+(`spam_folder`) is swept into the same folder, a few messages per poll and only
+after the filter has learned from them, so everything detected is in one place.
+Nothing moves in dry run.
+
 The language model is optional. A ChatML instruct model such as
 Qwen2.5-1.5B-Instruct (Q4_K_M) works with the built-in prompt.

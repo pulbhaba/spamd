@@ -50,9 +50,10 @@ int imap_fetch(Imap *im, const char *folder, uint32_t uid, const char *section, 
 /* Clears \Seen on an INBOX UID (best effort after a fetch that may have set it). */
 int imap_mark_unseen(Imap *im, uint32_t uid);
 
-/* Moves a UID to the account's moved folder (MOVE, or COPY+DELETE+EXPUNGE),
- * creating the folder first if the server says it is missing. */
-int imap_move_to_spam(Imap *im, uint32_t uid);
+/* Moves a UID from folder `from` to the account's moved folder (MOVE, or
+ * COPY+DELETE+EXPUNGE), creating the destination first if the server says it
+ * is missing.  `from` must differ from the moved folder. */
+int imap_move_to_spam(Imap *im, const char *from, uint32_t uid);
 
 const char *imap_error(const Imap *im);
 
