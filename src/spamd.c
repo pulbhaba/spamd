@@ -118,7 +118,7 @@ static void account_start(const Config *cfg, Runtime *rt, const Account *a)
         util_log(a->name, "ignoring incompatible filter data in %s; starting fresh", a->bayes_file);
     else if (br == E_OK)
         util_log(a->name, "filter loaded: %u spam / %u ham learned", rt->bayes.n_spam, rt->bayes.n_ham);
-    if (imap_init(&rt->imap, a->host, a->port, a->email, a->spam_folder, cfg->ca_path) != E_OK) {
+    if (imap_init(&rt->imap, a->host, a->port, a->email, a->moved_folder, cfg->ca_path) != E_OK) {
         util_log(a->name, "cannot set up IMAP session");
         return;
     }
@@ -207,7 +207,7 @@ static void process_uid(App *app, Runtime *rt, uint32_t uid)
         util_log(name, "uid %u: SPAM (%s, bayes %.2f) - dry run, not moved", (unsigned)uid, by, score);
     } else if (imap_move_to_spam(im, uid) == E_OK) {
         bayes_note_moved(&rt->bayes, bayes_mail_key(&w->mail)); /* do not learn from our own verdicts */
-        util_log(name, "uid %u: SPAM (%s, bayes %.2f) -> %s", (unsigned)uid, by, score, rt->acct->spam_folder);
+        util_log(name, "uid %u: SPAM (%s, bayes %.2f) -> %s", (unsigned)uid, by, score, rt->acct->moved_folder);
     } else {
         util_log(name, "uid %u: SPAM but move failed: %s", (unsigned)uid, imap_error(im));
     }

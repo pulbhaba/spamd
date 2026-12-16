@@ -35,3 +35,6 @@ email=you@yahoo.com
 # Or use password=... directly (keep this file chmod 600).
 password_env=YAHOO_APP_PASSWORD
 spam_folder=Bulk
+# Where detected spam is moved (created if missing). Default: spamd.
+# Set it equal to spam_folder to file detections with the provider's own spam.
+# moved_folder=spamd

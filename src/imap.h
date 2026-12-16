@@ -16,7 +16,7 @@ typedef struct {
     CURL    *curl;
     char     host[128];
     char     user[128];
-    char     spam_folder[128];
+    char     moved_folder[128];
     char     ca_path[256];
     char     secret[4096];   /* password or OAuth2 bearer token */
     bool     bearer;
@@ -26,7 +26,7 @@ typedef struct {
 
 /* Prepares a session; opens no connection.  secret is set separately. */
 int imap_init(Imap *im, const char *host, unsigned port, const char *user,
-              const char *spam_folder, const char *ca_path);
+              const char *moved_folder, const char *ca_path);
 void imap_free(Imap *im);
 
 /* Sets the credential used by subsequent calls: a password, or an OAuth2
@@ -50,7 +50,8 @@ int imap_fetch(Imap *im, const char *folder, uint32_t uid, const char *section, 
 /* Clears \Seen on an INBOX UID (best effort after a fetch that may have set it). */
 int imap_mark_unseen(Imap *im, uint32_t uid);
 
-/* Moves a UID to the account's spam folder (MOVE, or COPY+DELETE+EXPUNGE). */
+/* Moves a UID to the account's moved folder (MOVE, or COPY+DELETE+EXPUNGE),
+ * creating the folder first if the server says it is missing. */
 int imap_move_to_spam(Imap *im, uint32_t uid);
 
 const char *imap_error(const Imap *im);

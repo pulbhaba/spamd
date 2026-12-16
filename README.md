@@ -114,7 +114,9 @@ docker run --rm -it -v $PWD/accounts.conf:/etc/spamd/accounts.conf:ro \
 Environment: `SPAMD_CONFIG`, `SPAMD_MODEL` (path to a GGUF file, or `none` to
 use the learning filter only; if unset and `model.gguf` is missing, the model is
 skipped), `SPAMD_INTERVAL` (seconds, default 60), `SPAMD_THREADS`,
-`SPAMD_CA_FILE`, `SPAMD_TOKEN_DIR`, `SPAMD_DRY_RUN`.
+`SPAMD_CA_FILE`, `SPAMD_TOKEN_DIR`, `SPAMD_DRY_RUN`, `SPAMD_MOVED_FOLDER`
+(default `spamd`: the folder spamd moves detected spam into, created if missing;
+override per account with `moved_folder=`).
 
 The language model is optional. A ChatML instruct model such as
 Qwen2.5-1.5B-Instruct (Q4_K_M) works with the built-in prompt.

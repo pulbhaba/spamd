@@ -38,13 +38,13 @@ static void sink_init(Sink *s, char *buf, size_t cap)
 }
 
 int imap_init(Imap *im, const char *host, unsigned port, const char *user,
-              const char *spam_folder, const char *ca_path)
+              const char *moved_folder, const char *ca_path)
 {
     memset(im, 0, sizeof *im);
     im->port = port;
     if (util_copy(im->host, sizeof im->host, host) != E_OK
         || util_copy(im->user, sizeof im->user, user) != E_OK
-        || util_copy(im->spam_folder, sizeof im->spam_folder, spam_folder) != E_OK
+        || util_copy(im->moved_folder, sizeof im->moved_folder, moved_folder) != E_OK
         || util_copy(im->ca_path, sizeof im->ca_path, ca_path) != E_OK)
         return E_RANGE;
     im->curl = curl_easy_init();
@@ -246,13 +246,13 @@ int imap_mark_unseen(Imap *im, uint32_t uid)
     return run_fmt(im, "UID STORE %u -FLAGS (\\Seen)%s", (unsigned)uid, "");
 }
 
-int imap_move_to_spam(Imap *im, uint32_t uid)
+static int move_once(Imap *im, uint32_t uid)
 {
-    if (run_fmt(im, "UID MOVE %u \"%s\"", (unsigned)uid, im->spam_folder) == E_OK)
+    if (run_fmt(im, "UID MOVE %u \"%s\"", (unsigned)uid, im->moved_folder) == E_OK)
         return E_OK;
 
     /* Fallback for servers without RFC 6851 MOVE: COPY + \Deleted + EXPUNGE. */
-    int rc = run_fmt(im, "UID COPY %u \"%s\"", (unsigned)uid, im->spam_folder);
+    int rc = run_fmt(im, "UID COPY %u \"%s\"", (unsigned)uid, im->moved_folder);
     if (rc != E_OK)
         return rc;
     rc = run_fmt(im, "UID STORE %u +FLAGS (\\Deleted)%s", (unsigned)uid, "");
@@ -261,4 +261,23 @@ int imap_move_to_spam(Imap *im, uint32_t uid)
     if (run_fmt(im, "UID EXPUNGE %u%s", (unsigned)uid, "") == E_OK)
         return E_OK;
     return inbox_cmd_quiet(im, "EXPUNGE");
+}
+
+static int create_moved_folder(Imap *im)
+{
+    char cmd[320];
+    int n = snprintf(cmd, sizeof cmd, "CREATE \"%s\"", im->moved_folder);
+    if (n < 0 || (size_t)n >= sizeof cmd)
+        return E_RANGE;
+    return inbox_cmd_quiet(im, cmd);
+}
+
+int imap_move_to_spam(Imap *im, uint32_t uid)
+{
+    if (move_once(im, uid) == E_OK)
+        return E_OK;
+    /* Most likely the folder does not exist yet: create it and retry once. */
+    if (create_moved_folder(im) != E_OK)
+        return E_IO;
+    return move_once(im, uid);
 }

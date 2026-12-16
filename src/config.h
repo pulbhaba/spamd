@@ -16,7 +16,8 @@ typedef struct {
     char     name[32];          /* [section] name: [A-Za-z0-9_-]+ */
     char     host[128];
     char     email[128];
-    char     spam_folder[128];
+    char     spam_folder[128];   /* trained as spam; also the provider's junk folder */
+    char     moved_folder[128];  /* where spamd puts what it detects (default "spamd") */
     unsigned port;
     AuthKind auth;
     char     password[256];       /* auth=password */

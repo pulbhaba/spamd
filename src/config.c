@@ -84,6 +84,8 @@ static int set_field(Account *a, const char *key, const char *val)
         return safe_value(val) ? util_copy(a->email, sizeof a->email, val) : E_PARSE;
     if (strcmp(key, "spam_folder") == 0)
         return safe_value(val) ? util_copy(a->spam_folder, sizeof a->spam_folder, val) : E_PARSE;
+    if (strcmp(key, "moved_folder") == 0)
+        return safe_value(val) ? util_copy(a->moved_folder, sizeof a->moved_folder, val) : E_PARSE;
     if (strcmp(key, "auth") == 0)
         return set_auth(a, val);
     if (strcmp(key, "password") == 0)
@@ -124,6 +126,10 @@ static int finish_account(const Config *c, Account *a)
         default_if_empty(a->spam_folder, sizeof a->spam_folder, "Junk");
         default_if_empty(a->client_id, sizeof a->client_id, getenv("SPAMD_MICROSOFT_CLIENT_ID"));
     }
+    const char *moved = getenv("SPAMD_MOVED_FOLDER");
+    default_if_empty(a->moved_folder, sizeof a->moved_folder, (moved && moved[0]) ? moved : "spamd");
+    if (!safe_value(a->moved_folder))
+        return E_CONFIG;
     if (a->bayes_file[0] == '\0') {
         int n = snprintf(a->bayes_file, sizeof a->bayes_file, "%s/%s.bayes", c->token_dir, a->name);
         if (n < 0 || (size_t)n >= sizeof a->bayes_file)

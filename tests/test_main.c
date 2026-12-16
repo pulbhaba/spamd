@@ -311,7 +311,7 @@ static void test_config(void)
     int rc = load(
         "# comment\n"
         "[home-imap]\nhost=mail.example.com\nport=143\nemail=a@example.com\n"
-        "password_env=TEST_PW\nspam_folder=Junk Mail\n"
+        "password_env=TEST_PW\nspam_folder=Junk Mail\nmoved_folder=Filtered\n"
         "\n[mum_g]\nauth=google\nemail=mum@gmail.com\n"
         "\n[dad-ms]\nauth=microsoft\nemail=dad@outlook.com\ntoken_file=/custom/dad.tok\nclient_id=own\n",
         &c);
@@ -320,10 +320,12 @@ static void test_config(void)
     CHECK_STR(c.acct[0].password, "pw-from-env");
     CHECK(c.acct[0].port == 143 && c.acct[0].auth == AUTH_PASSWORD);
     CHECK_STR(c.acct[0].spam_folder, "Junk Mail");
+    CHECK_STR(c.acct[0].moved_folder, "Filtered");
 
     CHECK(c.acct[1].auth == AUTH_GOOGLE);
     CHECK_STR(c.acct[1].host, "imap.gmail.com");
     CHECK_STR(c.acct[1].spam_folder, "[Gmail]/Spam");
+    CHECK_STR(c.acct[1].moved_folder, "spamd");   /* default */
     CHECK_STR(c.acct[1].client_id, "gid");
     CHECK_STR(c.acct[1].client_secret, "gsec");
     CHECK_STR(c.acct[1].token_file, "/tokens/mum_g.token");
